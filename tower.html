@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Twenty-two floors</title>
+<meta name="claude:search" content="A minimal 3D timber-lattice tower on a black background that grows by one floor per week over 22 weeks. Hovering a floor draws a thin line to that week’s learning-log post title and date, and clicking opens the post. It resembles a Kengo Kuma style stick model and works as a habit tracker, progress tracker or learning-in-public log.">
+<style id="css">
+:root {
+  --bg: #000000;
+  --ink: #f2f2f0;
+  --ink-2: rgba(242, 242, 240, 0.58);
+  --ink-3: rgba(242, 242, 240, 0.26);
+  --field: rgba(242, 242, 240, 0.06);
+  --panel: rgba(0, 0, 0, 0.88);
+  --danger: #ff9b8a;
+  color-scheme: dark;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #000000; --ink: #f2f2f0; --ink-2: rgba(242, 242, 240, 0.58);
+    --ink-3: rgba(242, 242, 240, 0.26); --field: rgba(242, 242, 240, 0.06);
+    --panel: rgba(0, 0, 0, 0.88); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #000000; --ink: #f2f2f0; --ink-2: rgba(242, 242, 240, 0.58);
+  --ink-3: rgba(242, 242, 240, 0.26); --field: rgba(242, 242, 240, 0.06);
+  --panel: rgba(0, 0, 0, 0.88); color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: inherit; }
+[hidden] { display: none !important; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-weight: 300;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+#root, .stage { height: 100%; }
+.stage { position: relative; overflow: hidden; }
+#canvas-wrap { position: absolute; inset: 0; cursor: grab; touch-action: none; }
+#canvas-wrap.dragging { cursor: grabbing; }
+#canvas-wrap.pointing { cursor: pointer; }
+#canvas-wrap canvas { display: block; }
+
+.intro {
+  position: absolute;
+  left: clamp(20px, 4vw, 48px);
+  top: clamp(20px, 4vh, 40px);
+  max-width: 21rem;
+  pointer-events: none;
+}
+.intro h1 { font-weight: 300; font-size: 1.05rem; letter-spacing: 0.01em; margin: 0 0 0.4rem; }
+.intro p { margin: 0; font-size: 0.84rem; line-height: 1.5; color: var(--ink-2); }
+
+.count {
+  position: absolute;
+  left: clamp(20px, 4vw, 48px);
+  bottom: clamp(20px, 4vh, 40px);
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+#leader { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#leader line { stroke: var(--ink); stroke-width: 0.75; opacity: 0.8; }
+
+.label {
+  position: absolute;
+  display: flex;
+  align-items: baseline;
+  gap: 0.9em;
+  max-width: min(42vw, 30rem);
+  padding: 0.5em 0;
+  transform: translateY(-50%);
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  font-size: 0.92rem;
+  letter-spacing: 0.005em;
+}
+.label[data-side="left"] { transform: translate(-100%, -50%); flex-direction: row-reverse; }
+.label .t { overflow: hidden; text-overflow: ellipsis; }
+.label .d { color: var(--ink-2); font-size: 0.78rem; flex: none; }
+.label[href]:hover .t { text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 0.5px; }
+.label:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
+
+.text-button {
+  position: absolute;
+  right: clamp(20px, 4vw, 48px);
+  bottom: clamp(20px, 4vh, 40px);
+  background: none;
+  border: 0;
+  padding: 0.3em 0;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.text-button:hover { color: var(--ink); }
+.text-button:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
+
+.panel {
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: min(380px, 100%);
+  background: var(--panel);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-left: 1px solid var(--ink-3);
+  overflow-y: auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 28px) 28px calc(env(safe-area-inset-bottom, 0px) + 28px);
+}
+.panel h2 { font-weight: 300; font-size: 1.05rem; margin: 0; }
+.panel .range { margin: 0.3rem 0 1.6rem; font-size: 0.8rem; color: var(--ink-2); }
+.panel h3 { font-weight: 400; font-size: 0.86rem; margin: 2.2rem 0 0.3rem; }
+.panel .note { margin: 0 0 1rem; font-size: 0.78rem; line-height: 1.5; color: var(--ink-2); }
+.panel .close {
+  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 22px); right: 20px;
+  background: none; border: 0; color: var(--ink-2); font: inherit; font-size: 0.8rem; cursor: pointer; padding: 0.4em;
+}
+.panel .close:hover { color: var(--ink); }
+fieldset { border: 0; margin: 0 0 1.2rem; padding: 0; }
+legend, .field > span { display: block; font-size: 0.78rem; color: var(--ink-2); margin-bottom: 0.45rem; }
+.choices { display: grid; gap: 0.35rem; }
+.choices label { display: flex; align-items: center; gap: 0.6rem; font-size: 0.88rem; cursor: pointer; }
+.choices input { accent-color: var(--ink); margin: 0; }
+.field { display: block; margin-bottom: 1rem; }
+.field input, .field textarea {
+  width: 100%;
+  background: var(--field);
+  border: 1px solid var(--ink-3);
+  border-radius: 2px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+  padding: 0.6em 0.7em;
+}
+.field textarea { min-height: 4.6em; resize: vertical; line-height: 1.45; }
+.field input:focus-visible, .field textarea:focus-visible, .choices input:focus-visible { outline: 1px solid var(--ink); outline-offset: 1px; }
+.field input:disabled, .field textarea:disabled { opacity: 0.5; }
+.actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.button {
+  font: inherit; font-size: 0.84rem; cursor: pointer;
+  padding: 0.6em 1.1em; border-radius: 2px;
+  border: 1px solid var(--ink); background: var(--ink); color: var(--bg);
+}
+.button.quiet { background: transparent; color: var(--ink); }
+.button:disabled { opacity: 0.45; cursor: default; }
+.button:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+.status { font-size: 0.78rem; color: var(--ink-2); min-height: 1.2em; }
+.status.error { color: var(--danger); }
+
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .intro p { display: none; }
+  .label { max-width: 46vw; font-size: 0.84rem; }
+}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- Site tabs: an overlay on top of the tower page; the tower itself is unchanged. -->
+<style>
+.site-tabs {
+  position: fixed; z-index: 10;
+  top: calc(env(safe-area-inset-top, 0px) + clamp(20px, 4vh, 40px));
+  right: clamp(20px, 4vw, 48px);
+  display: flex; gap: 18px;
+  font-size: 0.84rem; letter-spacing: 0.01em;
+}
+.site-tabs a { color: var(--ink-2); text-decoration: none; padding: 0.2em 0; transition: color .2s; }
+.site-tabs a:hover, .site-tabs a[aria-current="page"] { color: var(--ink); }
+.site-tabs a[aria-current="page"] { border-bottom: 1px solid var(--ink); }
+.site-tabs a:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+@media (max-width: 560px) { .site-tabs { gap: 14px; font-size: 0.78rem; } }
+</style>
+</head>
+<body>
+<nav class="site-tabs" aria-label="Site">
+  <a href="./">Portfolio</a>
+  <a href="tower.html" aria-current="page">22-week sprint</a>
+</nav>
+<div id="root"></div>
+<!--
+  Tower data. One entry per finished week, keyed "w01" (base) to "w22" (top).
+  status: "full" = built, "light" = minimum viable week (thinner floor).
+  url must start with https://   date is YYYY-MM-DD
+  Example:
+  "w01": { "status": "full", "title": "Why I’m learning to build software for architecture", "url": "https://yanakim.com/log/why", "date": "2026-12-20" }
+-->
+<script type="application/json" id="state">
+{
+  "version": 1,
+  "floors": {}
+}
+</script>
+<script id="app">
+(function () {
+  "use strict";
+
+  /* ---------- Schedule: 22 floors, Week 1 at the base ---------- */
+  function day(y, m, d) { return new Date(y, m - 1, d); }
+  function addDays(dt, n) { var c = new Date(dt); c.setDate(c.getDate() + n); return c; }
+  var WEEKS = [];
+  WEEKS.push({ label: "Winter week 1", start: day(2026, 12, 17), end: day(2026, 12, 26) });
+  WEEKS.push({ label: "Winter week 2", start: day(2026, 12, 27), end: day(2027, 1, 2) });
+  [day(2027,1,4), day(2027,1,11), day(2027,1,18), day(2027,1,25), day(2027,2,1),
+   day(2027,2,8), day(2027,2,15), day(2027,2,22), day(2027,3,1), day(2027,3,8)
+  ].forEach(function (s, k) { WEEKS.push({ label: "Quarter 1, week " + (k + 1), start: s, end: addDays(s, 6) }); });
+  [day(2027,3,29), day(2027,4,5), day(2027,4,12), day(2027,4,19), day(2027,4,26),
+   day(2027,5,3), day(2027,5,10), day(2027,5,17), day(2027,5,24), day(2027,5,31)
+  ].forEach(function (s, k) { WEEKS.push({ label: "Quarter 2, week " + (k + 1), start: s, end: addDays(s, 6) }); });
+  var N = WEEKS.length;
+
+  var QUESTIONS = [
+    "What did I build or learn this week?",
+    "What broke, and how did I get unstuck?",
+    "What did AI write, and what did I write myself?",
+    "What’s the one thing for next week?"
+  ];
+
+  /* ---------- Saved state (embedded in this page) ---------- */
+  var STATE;
+  try { STATE = JSON.parse(document.getElementById("state").textContent); } catch (e) { STATE = null; }
+  if (!STATE || typeof STATE !== "object" || !STATE.floors) STATE = { version: 1, floors: {} };
+
+  function key(i) { return "w" + (i < 9 ? "0" : "") + (i + 1); }
+  function floor(i) { var f = STATE.floors[key(i)]; return (f && typeof f === "object") ? f : {}; }
+  function safeUrl(u) { return (typeof u === "string" && /^https:\/\//i.test(u.trim())) ? u.trim() : ""; }
+
+  var fmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+  var fmtShort = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+  function parseISO(s) {
+    if (typeof s !== "string") return null;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+  }
+  function rangeText(w) { return fmtShort.format(w.start) + " to " + fmt.format(w.end); }
+
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var current = -1;
+  for (var ci = 0; ci < N; ci++) { if (WEEKS[ci].end >= today) { current = ci; break; } }
+
+  /* ---------- Page markup ---------- */
+  var root = document.getElementById("root");
+  root.innerHTML =
+    '<main class="stage">' +
+      '<div id="canvas-wrap" aria-hidden="true"></div>' +
+      '<header class="intro"><h1>Yana Kim</h1>' +
+        '<p>Learning to build software for architecture, one floor a week. Hover a floor for that week’s post.</p></header>' +
+      '<svg id="leader" aria-hidden="true"><line x1="0" y1="0" x2="0" y2="0" visibility="hidden"></line></svg>' +
+      '<a id="label" class="label" target="_blank" rel="noopener" hidden><span class="t"></span><span class="d"></span></a>' +
+      '<p class="count" id="count"></p>' +
+                  '<nav class="visually-hidden" aria-label="Weekly posts"><ol id="srList"></ol></nav>' +
+    '</main>';
+
+  var wrap = document.getElementById("canvas-wrap");
+  var leaderLine = document.querySelector("#leader line");
+  var label = document.getElementById("label");
+  var labelT = label.querySelector(".t");
+  var labelD = label.querySelector(".d");
+  var countEl = document.getElementById("count");
+
+  function builtCount() {
+    var n = 0;
+    for (var i = 0; i < N; i++) { var s = floor(i).status; if (s === "full" || s === "light") n++; }
+    return n;
+  }
+  function renderCount() {
+    var n = builtCount();
+    countEl.textContent = n + " of " + N + " floors built";
+  }
+  function renderList() {
+    var ol = document.getElementById("srList");
+    ol.textContent = "";
+    for (var i = 0; i < N; i++) {
+      var f = floor(i), li = document.createElement("li"), url = safeUrl(f.url);
+      var text = WEEKS[i].label + ": " + (f.title ? f.title : "no post yet");
+      if (url) { var a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.textContent = text; li.appendChild(a); }
+      else li.textContent = text;
+      ol.appendChild(li);
+    }
+  }
+  renderCount();
+  renderList();
+
+  /* ---------- 3D tower ---------- */
+  if (typeof THREE === "undefined") {
+    countEl.textContent = "The 3D tower couldn’t load. Check your connection and reload.";
+    return;
+  }
+
+  var BAYS = 4, BAY = 1, W = BAYS * BAY;
+  var STORY = 0.74, COL = 0.075, BEAM = 0.06, BEAM_THIN = 0.026, OVER = 0.24, TIP = 0.34;
+  var H = N * STORY + TIP;
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x000000, 1);
+  wrap.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(26, 1, 0.1, 400);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.62));
+  var key1 = new THREE.DirectionalLight(0xffffff, 0.7); key1.position.set(6, 12, 8); scene.add(key1);
+  var key2 = new THREE.DirectionalLight(0xffffff, 0.22); key2.position.set(-7, 3, -6); scene.add(key2);
+
+  var tower = new THREE.Group();
+  tower.position.y = -H / 2;
+  scene.add(tower);
+
+  var geo = {
+    beamX: new THREE.BoxGeometry(W + 2 * OVER, BEAM, BEAM),
+    beamZ: new THREE.BoxGeometry(BEAM, BEAM, W + 2 * OVER),
+    thinX: new THREE.BoxGeometry(W + 2 * OVER, BEAM_THIN, BEAM_THIN),
+    thinZ: new THREE.BoxGeometry(BEAM_THIN, BEAM_THIN, W + 2 * OVER),
+    col: new THREE.BoxGeometry(COL, STORY, COL),
+    colTop: new THREE.BoxGeometry(COL, STORY + TIP, COL),
+    pick: new THREE.BoxGeometry(W + 2 * OVER, STORY, W + 2 * OVER)
+  };
+
+  var floors = [], pickers = [];
+
+  function addPlate(g, mat, y, thin, side) {
+    var b = thin ? BEAM_THIN : BEAM;
+    var off = side * (COL + b) / 2;
+    for (var k = 0; k <= BAYS; k++) {
+      var p = -W / 2 + k * BAY;
+      var mx = new THREE.Mesh(thin ? geo.thinX : geo.beamX, mat);
+      mx.position.set(0, y + b / 2, p + off); g.add(mx);
+      var mz = new THREE.Mesh(thin ? geo.thinZ : geo.beamZ, mat);
+      mz.position.set(p - off, y + b * 1.5, 0); g.add(mz);
+    }
+  }
+
+  function baseOpacity(i) {
+    var s = floor(i).status;
+    if (s === "full") return 0.96;
+    if (s === "light") return 0.62;
+    if (i === current) return 0.36;
+    return i < current ? 0.13 : 0.075;
+  }
+
+  for (var i = 0; i < N; i++) {
+    var g = new THREE.Group();
+    var thin = floor(i).status === "light";
+    var mat = new THREE.MeshLambertMaterial({ color: 0xf2f2f0, transparent: true, opacity: 0.1, depthWrite: false });
+    var y0 = i * STORY;
+    var side = (i % 2 === 0) ? 1 : -1;
+    addPlate(g, mat, y0, thin, side);
+    if (i === N - 1) addPlate(g, mat, y0 + STORY, thin, -side);
+    var last = i === N - 1, colH = STORY + (last ? TIP : 0);
+    for (var a = 0; a <= BAYS; a++) {
+      for (var b2 = 0; b2 <= BAYS; b2++) {
+        var c = new THREE.Mesh(last ? geo.colTop : geo.col, mat);
+        c.position.set(-W / 2 + a * BAY, y0 + colH / 2, -W / 2 + b2 * BAY);
+        g.add(c);
+      }
+    }
+    tower.add(g);
+    var picker = new THREE.Mesh(geo.pick, new THREE.MeshBasicMaterial());
+    picker.visible = false;
+    picker.position.set(0, y0 + STORY / 2, 0);
+    picker.userData.index = i;
+    tower.add(picker);
+    pickers.push(picker);
+    floors.push({ group: g, mat: mat });
+  }
+
+  var hovered = -1;
+  function applyOpacity() {
+    for (var i = 0; i < N; i++) {
+      var o = baseOpacity(i);
+      if (i === hovered) o = Math.min(1, o + (o > 0.9 ? 0.04 : 0.3));
+      var m = floors[i].mat;
+      m.opacity = o;
+      m.depthWrite = o >= 0.9;
+      floors[i].group.renderOrder = o >= 0.9 ? 0 : 1;
+      m.needsUpdate = true;
+    }
+  }
+  applyOpacity();
+
+  /* ---------- Camera, sizing ---------- */
+  var yaw = 0.62, pitch = 0.1, view = { w: 1, h: 1 };
+  function resize() {
+    view.w = wrap.clientWidth || window.innerWidth;
+    view.h = wrap.clientHeight || window.innerHeight;
+    renderer.setSize(view.w, view.h, false);
+    renderer.domElement.style.width = view.w + "px";
+    renderer.domElement.style.height = view.h + "px";
+    camera.aspect = view.w / view.h;
+    camera.updateProjectionMatrix();
+  }
+  function placeCamera() {
+    var half = camera.fov * Math.PI / 360;
+    var vFit = (H * 1.16 / 2) / Math.tan(half);
+    var hHalf = Math.atan(Math.tan(half) * camera.aspect);
+    var hFit = ((W + 2 * OVER) * 1.42 * 2.4 / 2) / Math.tan(hHalf);
+    var dist = Math.max(vFit, hFit);
+    camera.position.set(0, Math.sin(pitch) * dist, Math.cos(pitch) * dist);
+    camera.lookAt(0, 0, 0);
+    tower.rotation.y = yaw;
+  }
+  resize();
+  window.addEventListener("resize", function () { resize(); if (hovered >= 0) positionLabel(); });
+
+  /* ---------- Picking, hover label ---------- */
+  var raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  function pick(clientX, clientY) {
+    var r = wrap.getBoundingClientRect();
+    ndc.x = ((clientX - r.left) / r.width) * 2 - 1;
+    ndc.y = -((clientY - r.top) / r.height) * 2 + 1;
+    raycaster.setFromCamera(ndc, camera);
+    var hits = raycaster.intersectObjects(pickers, false);
+    return hits.length ? hits[0].object.userData.index : -1;
+  }
+
+  var editMode = false;
+  function setHover(i) {
+    if (i === hovered) return;
+    hovered = i;
+    applyOpacity();
+    wrap.classList.toggle("pointing", i >= 0);
+    if (i < 0) { label.hidden = true; leaderLine.setAttribute("visibility", "hidden"); return; }
+    var f = floor(i), url = safeUrl(f.url), posted = parseISO(f.date);
+    labelT.textContent = f.title ? f.title : (editMode ? WEEKS[i].label + ", click to edit" : WEEKS[i].label);
+    labelD.textContent = f.title ? (posted ? fmt.format(posted) : "") : rangeText(WEEKS[i]);
+    if (url && !editMode) label.href = url; else label.removeAttribute("href");
+    label.dataset.side = (i % 2 === 0) ? "right" : "left";
+    label.hidden = false;
+    positionLabel();
+  }
+
+  var v3 = new THREE.Vector3();
+  function toScreen(x, y, z) {
+    v3.set(x, y, z);
+    tower.localToWorld(v3);
+    v3.project(camera);
+    return { x: (v3.x + 1) / 2 * view.w, y: (1 - v3.y) / 2 * view.h };
+  }
+  function positionLabel() {
+    if (hovered < 0) return;
+    tower.updateMatrixWorld(true);
+    var e = W / 2 + OVER, y = hovered * STORY + STORY * 0.5;
+    var right = label.dataset.side === "right";
+    var pts = [toScreen(e, y, e), toScreen(-e, y, e), toScreen(e, y, -e), toScreen(-e, y, -e)];
+    var ax = right ? -Infinity : Infinity, ay = 0;
+    pts.forEach(function (p) { if (right ? p.x > ax : p.x < ax) ax = p.x; ay += p.y / 4; });
+    var len = Math.max(36, Math.min(72, view.w * 0.06));
+    var ex = right ? ax + len : ax - len;
+    leaderLine.setAttribute("x1", ax.toFixed(1)); leaderLine.setAttribute("y1", ay.toFixed(1));
+    leaderLine.setAttribute("x2", ex.toFixed(1)); leaderLine.setAttribute("y2", ay.toFixed(1));
+    leaderLine.setAttribute("visibility", "visible");
+    label.style.left = (right ? ex + 10 : ex - 10) + "px";
+    label.style.top = ay + "px";
+  }
+
+  var clearTimer = null;
+  function scheduleClear() { clearTimeout(clearTimer); clearTimer = setTimeout(function () { setHover(-1); }, 450); }
+  function cancelClear() { clearTimeout(clearTimer); }
+  label.addEventListener("pointerenter", cancelClear);
+  label.addEventListener("pointerleave", function () { if (!panelOpen()) scheduleClear(); });
+  label.addEventListener("click", function (ev) {
+    if (editMode && hovered >= 0) { ev.preventDefault(); openPanel(hovered); }
+  });
+
+  /* ---------- Pointer: drag to orbit, hover, tap ---------- */
+  var drag = null, lastInteraction = 0;
+  wrap.addEventListener("pointerdown", function (e) {
+    drag = { x: e.clientX, y: e.clientY, yaw: yaw, pitch: pitch, moved: false };
+    try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  wrap.addEventListener("pointermove", function (e) {
+    lastInteraction = performance.now();
+    if (drag) {
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 5) { drag.moved = true; wrap.classList.add("dragging"); setHover(-1); }
+      if (drag.moved) {
+        yaw = drag.yaw + dx * 0.006;
+        pitch = Math.max(-0.15, Math.min(0.5, drag.pitch + dy * 0.003));
+      }
+      return;
+    }
+    if (e.pointerType === "mouse") {
+      var i = pick(e.clientX, e.clientY);
+      if (i >= 0) { cancelClear(); setHover(i); } else if (hovered >= 0) scheduleClear();
+    }
+  });
+  function endDrag(e) {
+    if (!drag) return;
+    var wasTap = !drag.moved;
+    drag = null;
+    wrap.classList.remove("dragging");
+    lastInteraction = performance.now();
+    if (wasTap && e.type === "pointerup") handleTap(e);
+  }
+  wrap.addEventListener("pointerup", endDrag);
+  wrap.addEventListener("pointercancel", endDrag);
+  wrap.addEventListener("pointerleave", function () { if (!drag && !panelOpen()) scheduleClear(); });
+
+  function handleTap(e) {
+    var i = pick(e.clientX, e.clientY);
+    if (i < 0) { if (!panelOpen()) setHover(-1); return; }
+    cancelClear();
+    if (editMode) { setHover(i); openPanel(i); return; }
+    if (e.pointerType !== "mouse" && hovered !== i) { setHover(i); return; }
+    var url = safeUrl(floor(i).url);
+    if (url) window.open(url, "_blank", "noopener");
+    else setHover(i);
+  }
+
+  /* ---------- Render loop ---------- */
+  function frame(t) {
+    var idle = !drag && hovered < 0 && !panelOpen() && (t - lastInteraction > 1800);
+    if (idle && !reduceMotion) yaw += 0.0016;
+    placeCamera();
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  /* ---------- Website version: read-only. Floors come from the JSON in #state. ---------- */
+  function panelOpen() { return false; }
+  function openPanel() {}
+})();
+</script>
+</body>
+</html>

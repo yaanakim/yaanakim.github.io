@@ -166,9 +166,28 @@
     .zoom { gap: 2px; }
   }
   @media (prefers-reduced-motion: reduce) { .nav, .bookwrap, .zoomlayer { transition: none; } }
+
+  /* ---- site tabs (Portfolio / 22-week sprint) ---- */
+  .tabs {
+    position: fixed; z-index: 30;
+    top: max(16px, env(safe-area-inset-top, 0px));
+    right: max(20px, env(safe-area-inset-right, 0px));
+    display: flex; gap: 18px;
+    font-weight: 300; font-size: 13px; letter-spacing: .01em;
+  }
+  .tabs a { color: var(--muted); text-decoration: none; padding: 4px 0; transition: color .2s; }
+  .tabs a:hover, .tabs a[aria-current="page"] { color: var(--ink); }
+  .tabs a[aria-current="page"] { border-bottom: 1px solid var(--ink); }
+  .tabs a:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+  .immersive .tabs { visibility: hidden; }
+  @media (max-width: 600px) { .tabs { font-size: 12px; gap: 14px; top: max(10px, env(safe-area-inset-top, 0px)); right: 14px; } }
 </style>
 </head>
 <body>
+  <nav class="tabs" aria-label="Site">
+    <a href="./" aria-current="page">Portfolio</a>
+    <a href="tower.html">22-week sprint</a>
+  </nav>
   <main class="stage" aria-label="Yana Kim portfolio">
     <div class="viewport">
       <div class="zoomlayer">
