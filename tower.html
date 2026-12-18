@@ -45,8 +45,7 @@ body {
 }
 #root, .stage { height: 100%; }
 .stage { position: relative; overflow: hidden; }
-#canvas-wrap { position: absolute; inset: 0; cursor: grab; touch-action: none; }
-#canvas-wrap.dragging { cursor: grabbing; }
+#canvas-wrap { position: absolute; inset: 0; cursor: default; touch-action: none; }
 #canvas-wrap.pointing { cursor: pointer; }
 #canvas-wrap canvas { display: block; }
 
@@ -192,9 +191,13 @@ legend, .field > span { display: block; font-size: 0.78rem; color: var(--ink-2);
 </nav>
 <div id="root"></div>
 <!--
-  Tower data. One entry per finished week, keyed "w01" (base) to "w22" (top).
+  Tower data. Floors fill in automatically from the blog posts in _posts/
+  (Jekyll builds them into log/floors.json, which this page loads). See WRITING.md.
+
+  You can also add or override a floor by hand below, e.g. to link a post hosted elsewhere.
+  One entry per week, keyed "w01" (base) to "w22" (top). Entries here win over posts.
   status: "full" = built, "light" = minimum viable week (thinner floor).
-  url must start with https://   date is YYYY-MM-DD
+  url must start with https:// (or / for a page on this site)   date is YYYY-MM-DD
   Example:
   "w01": { "status": "full", "title": "Why I’m learning to build software for architecture", "url": "https://yanakim.com/log/why", "date": "2026-12-20" }
 -->
@@ -205,7 +208,19 @@ legend, .field > span { display: block; font-size: 0.78rem; color: var(--ink-2);
 }
 </script>
 <script id="app">
+// Load the floors Jekyll generates from the blog posts, then build the tower.
+// If the file is missing (e.g. previewing without Jekyll), the tower still draws, just without posts.
 (function () {
+  var started = false;
+  function go(data) { if (!started) { started = true; startTower(data); } }
+  setTimeout(function () { go(null); }, 2500);   // never leave the page blank on a slow network
+  fetch("log/floors.json", { cache: "no-cache" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .catch(function () { return null; })
+    .then(go);
+})();
+
+function startTower(POSTS) {
   "use strict";
 
   /* ---------- Schedule: 22 floors, Week 1 at the base ---------- */
@@ -233,10 +248,21 @@ legend, .field > span { display: block; font-size: 0.78rem; color: var(--ink-2);
   var STATE;
   try { STATE = JSON.parse(document.getElementById("state").textContent); } catch (e) { STATE = null; }
   if (!STATE || typeof STATE !== "object" || !STATE.floors) STATE = { version: 1, floors: {} };
+  // Posts fill the floors; anything written by hand in #state takes precedence.
+  if (POSTS && typeof POSTS === "object" && POSTS.floors && typeof POSTS.floors === "object") {
+    STATE.floors = Object.assign({}, POSTS.floors, STATE.floors);
+  }
 
   function key(i) { return "w" + (i < 9 ? "0" : "") + (i + 1); }
   function floor(i) { var f = STATE.floors[key(i)]; return (f && typeof f === "object") ? f : {}; }
-  function safeUrl(u) { return (typeof u === "string" && /^https:\/\//i.test(u.trim())) ? u.trim() : ""; }
+  // Allowed links: https:// (other sites, open in a new tab) or /path (this site, same tab).
+  function safeUrl(u) {
+    if (typeof u !== "string") return "";
+    u = u.trim();
+    return (/^https:\/\//i.test(u) || /^\/(?![\/\\])/.test(u)) ? u : "";
+  }
+  function isExternal(u) { return /^https:\/\//i.test(u); }
+  function openUrl(u) { if (isExternal(u)) window.open(u, "_blank", "noopener"); else window.location.href = u; }
 
   var fmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
   var fmtShort = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
@@ -257,7 +283,7 @@ legend, .field > span { display: block; font-size: 0.78rem; color: var(--ink-2);
     '<main class="stage">' +
       '<div id="canvas-wrap" aria-hidden="true"></div>' +
       '<header class="intro"><h1>Yana Kim</h1>' +
-        '<p>Learning to build software for architecture, one floor a week. Hover a floor for that week’s post.</p></header>' +
+        '<p>22-week upskilling sprint.<br>Hover over a floor for that week’s post.</p></header>' +
       '<svg id="leader" aria-hidden="true"><line x1="0" y1="0" x2="0" y2="0" visibility="hidden"></line></svg>' +
       '<a id="label" class="label" target="_blank" rel="noopener" hidden><span class="t"></span><span class="d"></span></a>' +
       '<p class="count" id="count"></p>' +
@@ -286,7 +312,7 @@ legend, .field > span { display: block; font-size: 0.78rem; color: var(--ink-2);
     for (var i = 0; i < N; i++) {
       var f = floor(i), li = document.createElement("li"), url = safeUrl(f.url);
       var text = WEEKS[i].label + ": " + (f.title ? f.title : "no post yet");
-      if (url) { var a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.textContent = text; li.appendChild(a); }
+      if (url) { var a = document.createElement("a"); a.href = url; if (isExternal(url)) { a.target = "_blank"; a.rel = "noopener"; } a.textContent = text; li.appendChild(a); }
       else li.textContent = text;
       ol.appendChild(li);
     }
@@ -423,8 +449,14 @@ legend, .field > span { display: block; font-size: 0.78rem; color: var(--ink-2);
     ndc.x = ((clientX - r.left) / r.width) * 2 - 1;
     ndc.y = -((clientY - r.top) / r.height) * 2 + 1;
     raycaster.setFromCamera(ndc, camera);
-    var hits = raycaster.intersectObjects(pickers, false);
+    // Only present weeks respond to hover/tap; future floors stay inert.
+    var hits = raycaster.intersectObjects(pickers.filter(function (p) { return isPresent(p.userData.index); }), false);
     return hits.length ? hits[0].object.userData.index : -1;
+  }
+  // A week is present once it has started (or the sprint is over), or once it has an entry in #state.
+  function isPresent(i) {
+    var s = floor(i).status;
+    return s === "full" || s === "light" || current < 0 || i <= current;
   }
 
   var editMode = false;
@@ -438,6 +470,7 @@ legend, .field > span { display: block; font-size: 0.78rem; color: var(--ink-2);
     labelT.textContent = f.title ? f.title : (editMode ? WEEKS[i].label + ", click to edit" : WEEKS[i].label);
     labelD.textContent = f.title ? (posted ? fmt.format(posted) : "") : rangeText(WEEKS[i]);
     if (url && !editMode) label.href = url; else label.removeAttribute("href");
+    if (url && isExternal(url)) label.target = "_blank"; else label.removeAttribute("target");
     label.dataset.side = (i % 2 === 0) ? "right" : "left";
     label.hidden = false;
     positionLabel();
@@ -477,22 +510,14 @@ legend, .field > span { display: block; font-size: 0.78rem; color: var(--ink-2);
   });
 
   /* ---------- Pointer: drag to orbit, hover, tap ---------- */
-  var drag = null, lastInteraction = 0;
+  // The tower can't be rotated by hand; it only turns on its own (see the render loop).
+  // `drag` just tells a tap apart from a swipe, so a swipe doesn't open a post.
+  var drag = null;
   wrap.addEventListener("pointerdown", function (e) {
-    drag = { x: e.clientX, y: e.clientY, yaw: yaw, pitch: pitch, moved: false };
-    try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
+    drag = { x: e.clientX, y: e.clientY, moved: false };
   });
   wrap.addEventListener("pointermove", function (e) {
-    lastInteraction = performance.now();
-    if (drag) {
-      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 5) { drag.moved = true; wrap.classList.add("dragging"); setHover(-1); }
-      if (drag.moved) {
-        yaw = drag.yaw + dx * 0.006;
-        pitch = Math.max(-0.15, Math.min(0.5, drag.pitch + dy * 0.003));
-      }
-      return;
-    }
+    if (drag && !drag.moved && Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 5) drag.moved = true;
     if (e.pointerType === "mouse") {
       var i = pick(e.clientX, e.clientY);
       if (i >= 0) { cancelClear(); setHover(i); } else if (hovered >= 0) scheduleClear();
@@ -502,8 +527,6 @@ legend, .field > span { display: block; font-size: 0.78rem; color: var(--ink-2);
     if (!drag) return;
     var wasTap = !drag.moved;
     drag = null;
-    wrap.classList.remove("dragging");
-    lastInteraction = performance.now();
     if (wasTap && e.type === "pointerup") handleTap(e);
   }
   wrap.addEventListener("pointerup", endDrag);
@@ -517,13 +540,13 @@ legend, .field > span { display: block; font-size: 0.78rem; color: var(--ink-2);
     if (editMode) { setHover(i); openPanel(i); return; }
     if (e.pointerType !== "mouse" && hovered !== i) { setHover(i); return; }
     var url = safeUrl(floor(i).url);
-    if (url) window.open(url, "_blank", "noopener");
+    if (url) openUrl(url);
     else setHover(i);
   }
 
   /* ---------- Render loop ---------- */
   function frame(t) {
-    var idle = !drag && hovered < 0 && !panelOpen() && (t - lastInteraction > 1800);
+    var idle = hovered < 0 && !panelOpen();   // keep turning unless a present week is hovered or tapped
     if (idle && !reduceMotion) yaw += 0.0016;
     placeCamera();
     renderer.render(scene, camera);
@@ -531,10 +554,10 @@ legend, .field > span { display: block; font-size: 0.78rem; color: var(--ink-2);
   }
   requestAnimationFrame(frame);
 
-  /* ---------- Website version: read-only. Floors come from the JSON in #state. ---------- */
+  /* ---------- Website version: read-only. Floors come from the blog posts + #state. ---------- */
   function panelOpen() { return false; }
   function openPanel() {}
-})();
+}
 </script>
 </body>
 </html>

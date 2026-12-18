@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ page.title }} — Yana Kim</title>
+<meta name="description" content="{{ page.excerpt | strip_html | strip_newlines | truncate: 160 }}">
+<style>
+  :root {
+    --bg: #f3f3f2;
+    --ink: #262626;
+    --muted: #9a9a98;
+    --rule: #cfcfcd;
+    --font: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font); font-weight: 300;
+    -webkit-font-smoothing: antialiased;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+             env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+
+  /* site tabs — same as the portfolio and tower pages */
+  .tabs {
+    position: fixed; z-index: 30;
+    top: max(16px, env(safe-area-inset-top, 0px));
+    right: max(20px, env(safe-area-inset-right, 0px));
+    display: flex; gap: 18px;
+    font-size: 13px; letter-spacing: .01em;
+  }
+  .tabs a { color: var(--muted); text-decoration: none; padding: 4px 0; transition: color .2s; }
+  .tabs a:hover, .tabs a[aria-current="page"] { color: var(--ink); }
+  .tabs a[aria-current="page"] { border-bottom: 1px solid var(--ink); }
+  .tabs a:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+
+  .post { max-width: 38rem; margin: 0 auto; padding: 96px 20px 80px; }
+  .meta { font-size: 13px; color: var(--muted); letter-spacing: .01em; margin: 0 0 14px; font-variant-numeric: tabular-nums; }
+  h1 { font-weight: 300; font-size: clamp(1.6rem, 4vw, 2.1rem); line-height: 1.2; margin: 0 0 40px; letter-spacing: -.005em; }
+
+  .body { font-size: 17px; line-height: 1.65; }
+  .body p, .body ul, .body ol, .body blockquote, .body pre, .body figure { margin: 0 0 1.2em; }
+  .body h2 { font-weight: 400; font-size: 1.15rem; margin: 2.2em 0 .6em; }
+  .body h3 { font-weight: 400; font-size: 1rem; margin: 1.8em 0 .5em; }
+  .body strong { font-weight: 500; }
+  .body a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: .5px; }
+  .body img { max-width: 100%; height: auto; display: block; margin: 1.6em 0; }
+  .body blockquote { border-left: 1px solid var(--ink); padding-left: 1em; color: #555; }
+  .body code { font-family: ui-monospace, Menlo, monospace; font-size: .88em; background: rgba(0,0,0,.05); padding: .1em .3em; border-radius: 2px; }
+  .body pre { background: rgba(0,0,0,.05); padding: 1em; overflow-x: auto; border-radius: 2px; }
+  .body pre code { background: none; padding: 0; }
+  .body hr { border: 0; border-top: 1px solid var(--rule); margin: 2.4em 0; }
+
+  .foot { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule); font-size: 13px; }
+  .foot a { color: var(--ink); text-decoration: none; }
+  .foot a:hover { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: .5px; }
+
+  @media (max-width: 600px) {
+    .tabs { font-size: 12px; gap: 14px; top: max(10px, env(safe-area-inset-top, 0px)); right: 14px; }
+    .post { padding-top: 72px; }
+    .body { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+  <nav class="tabs" aria-label="Site">
+    <a href="{{ '/' | relative_url }}">Portfolio</a>
+    <a href="{{ '/tower.html' | relative_url }}" aria-current="page">22-week sprint</a>
+  </nav>
+
+  <article class="post">
+    <p class="meta">{% if page.week %}Week {{ page.week }} of 22 · {% endif %}<time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: '%b %-d, %Y' }}</time></p>
+    <h1>{{ page.title }}</h1>
+    <div class="body">
+      {{ content }}
+    </div>
+    <footer class="foot">
+      <a href="{{ '/tower.html' | relative_url }}">← Back to the tower</a>
+    </footer>
+  </article>
+</body>
+</html>

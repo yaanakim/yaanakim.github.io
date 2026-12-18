@@ -1,0 +1,20 @@
+# Jekyll settings. GitHub Pages reads this when it builds the site.
+title: Yana Kim
+url: "https://yanakim.com"
+baseurl: ""   # site is served from the domain root
+
+# Posts in _posts/ are published at yanakim.com/log/<file-name-without-date>/
+permalink: /log/:title/
+future: true   # publish a post when it's pushed, even if its file name has a later date
+
+markdown: kramdown
+theme: null   # the site has its own styles; don't add GitHub's default theme
+timezone: America/Los_Angeles
+
+# Files that live in the repo but shouldn't be published
+exclude:
+  - WRITING.md
+  - preview.sh
+  - Gemfile
+  - Gemfile.lock
+  - vendor
