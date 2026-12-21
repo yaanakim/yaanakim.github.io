@@ -36,7 +36,7 @@
   .tabs a[aria-current="page"] { border-bottom: 1px solid var(--ink); }
   .tabs a:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
 
-  .post { max-width: 38rem; margin: 0 auto; padding: 96px 20px 80px; }
+  .post { max-width: 48rem; margin: 0 auto; padding: 96px 20px 80px; }
   .meta { font-size: 13px; color: var(--muted); letter-spacing: .01em; margin: 0 0 14px; font-variant-numeric: tabular-nums; }
   h1 { font-weight: 300; font-size: clamp(1.6rem, 4vw, 2.1rem); line-height: 1.2; margin: 0 0 40px; letter-spacing: -.005em; }
 
@@ -47,6 +47,7 @@
   .body strong { font-weight: 500; }
   .body a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: .5px; }
   .body img { max-width: 100%; height: auto; display: block; margin: 1.6em 0; }
+  .body p.caption { font-size: 13px; color: var(--muted); margin: -1.2em 0 1.8em; line-height: 1.4; font-style: italic; text-align: center; }
   .body blockquote { border-left: 1px solid var(--ink); padding-left: 1em; color: #555; }
   .body code { font-family: ui-monospace, Menlo, monospace; font-size: .88em; background: rgba(0,0,0,.05); padding: .1em .3em; border-radius: 2px; }
   .body pre { background: rgba(0,0,0,.05); padding: 1em; overflow-x: auto; border-radius: 2px; }
@@ -71,7 +72,7 @@
   </nav>
 
   <article class="post">
-    <p class="meta">{% if page.week %}Week {{ page.week }} of 22 · {% endif %}<time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: '%b %-d, %Y' }}</time></p>
+    <p class="meta">{% if page.week %}Week {{ page.week }}· {% endif %}<time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: '%b %-d, %Y' }}</time></p>
     <h1>{{ page.title }}</h1>
     <div class="body">
       {{ content }}
