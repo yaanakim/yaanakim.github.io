@@ -44,7 +44,7 @@ body {
 
 .intro {
   position: absolute;
-  left: clamp(20px, 4vw, 48px);
+  left: calc(clamp(20px, 4vw, 48px) + env(safe-area-inset-left, 0px));   /* clear of the camera cutout in landscape */
   top: clamp(20px, 4vh, 40px);
   max-width: 21rem;
   pointer-events: none;
@@ -54,7 +54,7 @@ body {
 
 .count {
   position: absolute;
-  left: clamp(20px, 4vw, 48px);
+  left: calc(clamp(20px, 4vw, 48px) + env(safe-area-inset-left, 0px));
   bottom: clamp(20px, 4vh, 40px);
   margin: 0;
   font-size: 0.8rem;
@@ -84,14 +84,26 @@ body {
 .label .d { color: var(--ink-2); font-size: 0.78rem; flex: none; }
 .label[href]:hover .t { text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 0.5px; }
 .label:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
+/* phones: the title wraps onto more lines instead of being cut off, with the date underneath */
+.label.wrap { white-space: normal; flex-direction: column; align-items: flex-start; gap: 0.25em; }
+.label.wrap[data-side="left"] { align-items: flex-end; text-align: right; }
+.label.wrap .t { overflow: visible; text-overflow: clip; line-height: 1.35; }
+.label.wrap .d { white-space: nowrap; }   /* the date always stays on one line */
+.label:not([hidden]) { animation: label-in .45s ease both; }
+@keyframes label-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .label:not([hidden]) { animation: none; } }
 
 .visually-hidden {
   position: absolute !important; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
 }
 @media (max-width: 560px) {
-  .intro p { display: none; }
+  .intro { top: 44px; }   /* below the Portfolio / 2027 sprint tabs */
   .label { max-width: 46vw; font-size: 0.84rem; }
+}
+#safe {   /* measures the notch / camera insets for the script */
+  position: fixed; top: 0; height: 0; visibility: hidden; pointer-events: none;
+  left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px);
 }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -204,7 +216,8 @@ function startTower(POSTS) {
     '<main class="stage">' +
       '<div id="canvas-wrap" aria-hidden="true"></div>' +
       '<header class="intro">' +
-        '<p>2027 learning sprint.<br>Hover over a floor for that week’s post.</p></header>' +
+        '<p>Hover over a floor for that week’s post.</p></header>' +
+      '<div id="safe"></div>' +
       '<svg id="leader" aria-hidden="true"><line x1="0" y1="0" x2="0" y2="0" visibility="hidden"></line></svg>' +
       '<a id="label" class="label" target="_blank" rel="noopener" hidden><span class="t"></span><span class="d"></span></a>' +
       '<p class="count" id="count"></p>' +
@@ -341,13 +354,38 @@ function startTower(POSTS) {
 
   /* ---------- Camera, sizing ---------- */
   var yaw = 0.62, pitch = 0.1, view = { w: 1, h: 1 };
+  // Phones held upright: there's no room for labels on both sides, so the tower shifts left
+  // and every label goes on the right, where it has room to wrap.
+  // The tower starts centred and glides left when a floor is tapped (touch screens only, so a
+  // mouse hovering in a narrow window doesn't chase a moving tower).
+  var narrow = false;
+  var coarse = window.matchMedia("(pointer: coarse)");
+  var SHIFT = 0.2;   // how far left, as a share of the screen width
+  var shift = 0;     // 0 = centred, 1 = fully shifted
+  function setShift() {
+    if (narrow) camera.setViewOffset(view.w, view.h, view.w * SHIFT * shift, 0, view.w, view.h);
+    else camera.clearViewOffset();
+  }
+  // eases the tower toward where it should be; returns true while it's still moving
+  function stepShift() {
+    var target = (narrow && hovered >= 0 && coarse.matches) ? 1 : 0;
+    if (!narrow) { shift = 0; return false; }
+    if (shift === target) return false;
+    var next = reduceMotion ? target : shift + (target - shift) * 0.14;   // ~half a second
+    if (Math.abs(target - next) < 0.003) next = target;
+    shift = next;
+    setShift();
+    return true;
+  }
   function resize() {
     view.w = wrap.clientWidth || window.innerWidth;
     view.h = wrap.clientHeight || window.innerHeight;
+    narrow = view.w < 600 && view.h > view.w;
     renderer.setSize(view.w, view.h, false);
     renderer.domElement.style.width = view.w + "px";
     renderer.domElement.style.height = view.h + "px";
     camera.aspect = view.w / view.h;
+    setShift();
     camera.updateProjectionMatrix();
   }
   function placeCamera() {
@@ -392,8 +430,9 @@ function startTower(POSTS) {
     labelT.textContent = f.title ? f.title : WEEKS[i].label;
     labelD.textContent = f.title ? (posted ? fmt.format(posted) : "") : rangeText(WEEKS[i]);
     if (url) label.href = url; else label.removeAttribute("href");
+    wrap.style.cursor = url ? "pointer" : "default";   // the floor itself is clickable when it has a post
     if (url && isExternal(url)) label.target = "_blank"; else label.removeAttribute("target");
-    label.dataset.side = (i % 2 === 0) ? "right" : "left";
+    label.dataset.side = (narrow || i % 2 === 0) ? "right" : "left";
     label.hidden = false;
     positionLabel();
   }
@@ -418,8 +457,18 @@ function startTower(POSTS) {
     leaderLine.setAttribute("x1", ax.toFixed(1)); leaderLine.setAttribute("y1", ay.toFixed(1));
     leaderLine.setAttribute("x2", ex.toFixed(1)); leaderLine.setAttribute("y2", ay.toFixed(1));
     leaderLine.setAttribute("visibility", "visible");
-    label.style.left = (right ? ex + 10 : ex - 10) + "px";
+    var lx = right ? ex + 10 : ex - 10;
+    label.style.left = lx + "px";
     label.style.top = ay + "px";
+    // keep the label on screen (and clear of the notch): limit it to the room that's left
+    var s = document.getElementById("safe").getBoundingClientRect();
+    // size it for where it will end up once the tower finishes gliding, so the text doesn't re-wrap mid-glide
+    var target = (narrow && hovered >= 0 && coarse.matches) ? 1 : 0;
+    var still = narrow ? view.w * SHIFT * (target - shift) : 0;   // how much further left it's still going to move
+    var room = right ? (s.right - 16) - (lx - still) : (lx - still) - (s.left + 16);
+    var wrapIt = narrow || coarse.matches;   // touch screens wrap long titles instead of cutting them off
+    label.classList.toggle("wrap", wrapIt);
+    label.style.maxWidth = Math.max(80, wrapIt ? room : Math.min(room, view.w * 0.42, 480)) + "px";
   }
 
   // When the pointer leaves a floor or its label, hide the label after a short grace period
@@ -432,7 +481,12 @@ function startTower(POSTS) {
   }
   function cancelClear() { clearTimeout(clearTimer); clearTimer = null; }
   label.addEventListener("pointerenter", cancelClear);
-  label.addEventListener("pointerleave", scheduleClear);
+  label.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") scheduleClear(); });
+
+  // Touch screens have no hover: a tap shows the floor's label and keeps it up for a while
+  // (lifting a finger counts as "leaving", which used to hide it straight away).
+  var TOUCH_SHOW = 5000;
+  var touchTimer = null;
 
   /* ---------- Pointer: drag to orbit, hover, tap ---------- */
   // The tower can't be rotated by hand; it only turns on its own (see the render loop).
@@ -464,20 +518,37 @@ function startTower(POSTS) {
   }
   wrap.addEventListener("pointerup", endDrag);
   wrap.addEventListener("pointercancel", endDrag);
-  wrap.addEventListener("pointerleave", function () { mouse = null; if (!drag) scheduleClear(); });
+  wrap.addEventListener("pointerleave", function (e) {
+    if (e.pointerType !== "mouse") return;   // a finger lifting isn't the mouse leaving
+    mouse = null; if (!drag) scheduleClear();
+  });
 
+  function openPost(i) {
+    var url = safeUrl(floor(i).url);
+    if (!url) return false;
+    if (isExternal(url)) window.open(url, "_blank", "noopener");
+    else window.location.href = url;
+    return true;
+  }
+
+  // Mouse: hovering shows the label, clicking the floor opens the post.
+  // Touch: the first tap shows the label, tapping the same floor again (or the label) opens the post.
   function handleTap(e) {
     var i = pick(e.clientX, e.clientY);
+    clearTimeout(touchTimer);
     if (i < 0) { setHover(-1); return; }
     cancelClear();
-    // Tapping a floor only shows its label; the post opens from the label text itself.
+    var touch = e.pointerType !== "mouse";
+    if ((!touch || i === hovered) && openPost(i)) return;
     setHover(i);
+    if (touch) touchTimer = setTimeout(function () { setHover(-1); }, TOUCH_SHOW);
   }
 
   /* ---------- Render loop ---------- */
   function frame(t) {
     if (!reduceMotion) yaw += 0.0016;          // always turning, even while a week is hovered
     placeCamera();
+    if (stepShift() && hovered >= 0) { camera.updateMatrixWorld(); positionLabel(); }   // label rides along with the gliding tower
     checkHover();                               // a floor may have turned out from under (or into) a still mouse
     renderer.render(scene, camera);
     requestAnimationFrame(frame);

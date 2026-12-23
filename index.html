@@ -19,6 +19,7 @@
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
+  html { touch-action: manipulation; }   /* no double-tap-to-zoom delay on buttons */
   body {
     background: var(--bg);
     color: var(--ink);
@@ -30,7 +31,11 @@
   }
 
   .stage {
-    position: fixed; inset: 0;
+    /* dvh follows the phone's collapsing address bar; padding keeps the book clear of the notch and home bar */
+    position: fixed; top: 0; left: 0; width: 100%;
+    height: 100vh; height: 100dvh;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+             env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
   }
   .bookwrap { flex: none; transition: transform .6s cubic-bezier(.3,.7,.2,1); }
@@ -110,6 +115,7 @@
   .fs:hover { opacity: .6; }
   .fs:focus-visible { outline: 1px solid #000; }
   .fs svg { width: 15px; height: 15px; }
+  .fs[hidden] { display: none; }   /* otherwise display:flex above overrides the hidden attribute */
   .fs .exit, .is-fullscreen .fs .enter { display: none; }
   .is-fullscreen .fs .exit { display: block; }
   /* phones without real full screen (iPhone): hide everything but the book */
@@ -125,9 +131,9 @@
     transition: transform .5s cubic-bezier(.45, 0, .25, 1);   /* slow, smooth glide */
   }
   .zoomlayer.instant { transition: none; }   /* dragging, pinching, sliding follow the hand directly */
-  .viewport.zoomed { overflow: hidden; }
+  /* zoomed in, the book spills past its frame and fills the whole screen (the screen edge is the crop) */
   .panlayer {
-    position: absolute; inset: 0; z-index: 20;
+    position: fixed; inset: 0; z-index: 20;
     display: none; cursor: grab; touch-action: none;
   }
   .viewport.zoomed .panlayer { display: block; }
@@ -167,6 +173,46 @@
   }
   @media (prefers-reduced-motion: reduce) { .nav, .bookwrap, .zoomlayer { transition: none; } }
 
+  /* ---- touch screens ---- */
+  /* one layer over the page handles swipe, edge taps, pinch and pan (see "touch" in the script) */
+  .touchlayer {
+    display: none; position: fixed; inset: 0; z-index: 22;
+    touch-action: none; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  .bar { position: relative; z-index: 25; }   /* controls sit above the touch layer */
+  .nav { z-index: 25; }
+  @media (pointer: coarse) {
+    .touchlayer { display: block; }
+    .panlayer { display: none !important; }   /* the touch layer does the panning */
+    /* every control is at least 44px tall */
+    .track { height: 44px; }
+    .zoom { gap: 0; }
+    .zoom button { width: 32px; height: 44px; }
+    .fs { width: 44px; height: 44px; margin-right: -14px; }
+    .tabs a { position: relative; }
+    .tabs a::before { content: ""; position: absolute; inset: -10.5px -6px; }   /* grows the tap area to 44px without moving the text */
+    .immersive .track { display: none; }
+
+    /* Like a video player: the book fills the screen, and the controls float over it
+       only after a tap in the middle (they fade out again by themselves). */
+    .nav { display: none; }   /* edge taps and swipes replace the arrows */
+    .meta .zoom { display: none; }   /* pinch replaces the zoom buttons and slider */
+    .meta { grid-template-columns: auto 1fr; }
+    .sig, .count { white-space: nowrap; }
+    .bar {
+      position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto;
+      width: auto !important; max-width: 600px;   /* beats the width fit() sets for desktop */
+      padding: 0 max(16px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+      background: rgba(243, 243, 242, .92);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    }
+    .bar, .tabs { transition: opacity .25s, visibility .25s; }
+    body:not(.show-controls) .bar,
+    body:not(.show-controls) .tabs { opacity: 0; visibility: hidden; pointer-events: none; }
+  }
+
+
   /* ---- site tabs (Portfolio / 2027 sprint) ---- */
   .tabs {
     position: fixed; z-index: 30;
@@ -189,6 +235,8 @@
     <a href="tower.html">2027 sprint</a>
   </nav>
   <main class="stage" aria-label="Yana Kim portfolio">
+    <!-- inside the stage so the controls bar (z-index 25) can sit above it; the fixed stage keeps its own stacking order -->
+    <div class="touchlayer" aria-hidden="true"></div>
     <div class="viewport">
       <div class="zoomlayer">
         <div class="bookwrap"><div id="book"></div></div>
@@ -233,18 +281,21 @@
   </button>
 
 
+
 <script src="page-flip.browser.js"></script>
 <script>
 (function () {
   // ---- Settings: change PAGE_COUNT if your portfolio's page count changes ----
   var PAGE_COUNT = 52;
   var PAGE_W = 612, PAGE_H = 792;        // page proportions (US Letter)
-  var MIN_W = 100;                        // smallest page width; the book always shows two-page spreads
+  var MIN_W = 100;                        // smallest page width; spreads everywhere except touch screens held upright
 
   var src = function (i) { return "page-" + String(i + 1).padStart(2, "0") + ".jpg"; };
   var book = document.getElementById("book");
   var wrap = book.parentNode;
   var bar = document.querySelector(".bar");
+  var stage = document.querySelector(".stage");
+  var coarse = window.matchMedia("(pointer: coarse)");   // touch screens
   var ratio = PAGE_W / PAGE_H;
 
   // Build pages
@@ -269,13 +320,34 @@
     }
   }
 
+  function singlePage() { return coarse.matches && window.innerHeight > window.innerWidth; }
+
+  // The page-flip library switches to one page at a time when the book is narrower than
+  // twice its minWidth, so raise minWidth for single pages and put it back for spreads.
+  function setPageMode() {
+    var m = singlePage() ? 100000 : MIN_W;
+    flip.getSettings().minWidth = m;
+    var render = flip.getRender();   // only exists after loadFromHTML
+    if (render) render.getSettings().minWidth = m;
+    book.style.minWidth = MIN_W + "px";   // the library copies minWidth onto the book's CSS; keep the real minimum there
+  }
+
   // Size the book to fit the window
   function fit() {
     var small = window.innerWidth < 600;
     var immersive = document.body.classList.contains("immersive");
-    var w = window.innerWidth - (immersive ? 8 : small ? 24 : 160);   // phones: no side arrows, so use nearly the full width
-    var h = window.innerHeight - (immersive ? 56 : window.innerHeight < 500 ? 70 : small ? 120 : 150);  // short screens (phone sideways) get a bigger book
-    var width = Math.max(MIN_W * 2, Math.min(w, h * ratio * 2));
+    // the stage already excludes the notch / home-bar areas and follows the dynamic viewport height
+    var cs = getComputedStyle(stage);
+    var availW = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var availH = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    // touch screens: the controls float over the book (tap to show), so the book gets the whole screen
+    var touch = coarse.matches;
+    var w = availW - (touch ? 12 : immersive ? 8 : small ? 24 : 160);   // phones: no side arrows, so use nearly the full width
+    var h = availH - (touch ? 12 : immersive ? 56 : window.innerHeight < 500 ? 70 : small ? 120 : 150);  // short screens (phone sideways) get a bigger book
+    // phones and tablets held upright show one page at a time; otherwise two-page spreads
+    var pages = singlePage() ? 1 : 2;
+    var width = Math.max(MIN_W * pages, Math.min(w, h * ratio * pages));
+    if (touch) width *= 0.95;   // phones: leave a little breathing room around the page
     wrap.style.width = Math.floor(width) + "px";
     bar.style.width = Math.floor(width) + "px";
   }
@@ -287,14 +359,17 @@
     minWidth: MIN_W, maxWidth: 2000,
     minHeight: MIN_W / ratio, maxHeight: 2000 / ratio,
     showCover: true,
-    usePortrait: false,
+    usePortrait: true,     // allowed, but only used when setPageMode() asks for it
     drawShadow: false,
     maxShadowOpacity: 0,
-    flippingTime: 400,
+    flippingTime: 600,
     mobileScrollSupport: false,
     autoSize: true
   });
+  setPageMode();
   flip.loadFromHTML(book.querySelectorAll(".page"));
+  setPageMode();
+  flip.update();
 
   var prev = document.querySelector(".nav.prev");
   var next = document.querySelector(".nav.next");
@@ -332,19 +407,28 @@
     if (Math.abs(idx - cur) <= 2) flip.flip(idx);
     else { flip.turnToPage(idx); update(idx); }
   }
-  var dragging = false;
+  // dragging the dot turns the book live, so you can see the pages as you scrub past them
+  var dragging = false, scrubIdx = -1;
+  function scrubTo(idx) {
+    if (idx === scrubIdx) return;
+    scrubIdx = idx;
+    loadAround(idx);
+    flip.turnToPage(idx);   // instant, no page-turn animation while scrubbing
+    update(idx);
+  }
   track.addEventListener("pointerdown", function (e) {
     dragging = true; track.classList.add("dragging");
     track.setPointerCapture(e.pointerId);
-    showPosition(indexAt(e.clientX), flip.getOrientation() === "portrait");
+    scrubIdx = flip.getCurrentPageIndex();
+    scrubTo(indexAt(e.clientX));
   });
   track.addEventListener("pointermove", function (e) {
-    if (dragging) showPosition(indexAt(e.clientX), flip.getOrientation() === "portrait");
+    if (dragging) scrubTo(indexAt(e.clientX));
   });
   function endDrag(e) {
     if (!dragging) return;
     dragging = false; track.classList.remove("dragging");
-    goTo(indexAt(e.clientX));
+    scrubTo(indexAt(e.clientX));
   }
   track.addEventListener("pointerup", endDrag);
   track.addEventListener("pointercancel", function () {
@@ -393,11 +477,19 @@
   var Z_MIN = 1, Z_MAX = 3, Z_STEP = 0.5;
   var z = 1, tx = 0, ty = 0;
 
+  // Pan limits use the whole screen, not the book's frame: a zoomed book bigger than the screen
+  // can be dragged until its edge meets the screen edge; a smaller one stays fully on screen.
+  function clampAxis(t, size, start, screen) {
+    if (z === 1) return 0;
+    var half = z * size / 2, centre = start + size / 2;
+    var a = half - centre;              // book's near edge at the screen's near edge
+    var b = screen - centre - half;     // book's far edge at the screen's far edge
+    return Math.max(Math.min(a, b), Math.min(Math.max(a, b), t));
+  }
   function clampPan() {
-    var mx = (z - 1) * viewport.offsetWidth / 2;
-    var my = (z - 1) * viewport.offsetHeight / 2;
-    tx = Math.max(-mx, Math.min(mx, tx));
-    ty = Math.max(-my, Math.min(my, ty));
+    var r = viewport.getBoundingClientRect();   // the frame itself isn't transformed, only the layer inside
+    tx = clampAxis(tx, viewport.offsetWidth, r.left, window.innerWidth);
+    ty = clampAxis(ty, viewport.offsetHeight, r.top, window.innerHeight);
   }
   var unclip;
   function applyZoom(animate) {
@@ -441,6 +533,138 @@
   pan.addEventListener("pointerup", endPan);
   pan.addEventListener("pointercancel", endPan);
 
+  // ---- touch: swipe to turn, tap the left / right edges, pinch to zoom, drag to pan ----
+  // The touch layer sits over everything, so the page-flip library never sees touches and
+  // can't fight with pinching. Swipes and taps turn pages only when the book isn't zoomed in.
+  var touchLayer = document.querySelector(".touchlayer");
+  var fingers = {};          // pointerId -> {x, y}
+  var nFingers = 0;
+  var gesture = null;        // the current one-finger gesture
+  var pinch = null;          // the current two-finger gesture
+  var SWIPE_MIN = 40;        // px
+
+  function fingerList() { return Object.keys(fingers).map(function (k) { return fingers[k]; }); }
+  function startPinch() {
+    var f = fingerList();
+    pinch = { d: Math.hypot(f[0].x - f[1].x, f[0].y - f[1].y), cx: (f[0].x + f[1].x) / 2, cy: (f[0].y + f[1].y) / 2 };
+  }
+
+  touchLayer.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "mouse") return;
+    touchLayer.setPointerCapture(e.pointerId);
+    fingers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    nFingers++;
+    if (nFingers === 1) {
+      gesture = { x0: e.clientX, y0: e.clientY, px: e.clientX, py: e.clientY, t0: Date.now(), moved: false, multi: false };
+    } else if (nFingers === 2 && gesture) {
+      gesture.multi = true;
+      startPinch();
+    }
+  });
+
+  touchLayer.addEventListener("pointermove", function (e) {
+    var f = fingers[e.pointerId];
+    if (!f) return;
+    f.x = e.clientX; f.y = e.clientY;
+    if (pinch && nFingers >= 2) {
+      var p = fingerList();
+      var d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+      var cx = (p[0].x + p[1].x) / 2, cy = (p[0].y + p[1].y) / 2;
+      var r = viewport.getBoundingClientRect();
+      var ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+      var nz = Math.round(Math.max(Z_MIN, Math.min(Z_MAX, z * d / pinch.d)) * 100) / 100;
+      var k = nz / z;
+      // keep the spot between your fingers under them as you spread / pinch / drag
+      tx = (cx - ox) - k * (pinch.cx - ox - tx);
+      ty = (cy - oy) - k * (pinch.cy - oy - ty);
+      z = nz;
+      pinch.d = d; pinch.cx = cx; pinch.cy = cy;
+      applyZoom(false);
+    } else if (gesture && nFingers === 1) {
+      if (Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) > 10) gesture.moved = true;
+      if (z > 1) {
+        tx += e.clientX - gesture.px; ty += e.clientY - gesture.py;
+        applyZoom(false);
+      }
+      gesture.px = e.clientX; gesture.py = e.clientY;
+    }
+  });
+
+  function endTouch(e, cancelled) {
+    if (!fingers[e.pointerId]) return;
+    delete fingers[e.pointerId];
+    nFingers--;
+    if (pinch && nFingers < 2) {
+      pinch = null;
+      if (z < 1.08) setZoom(1, true);          // settle back to normal if barely zoomed
+      var left = fingerList()[0];
+      if (left && gesture) { gesture.px = left.x; gesture.py = left.y; gesture.moved = true; }   // carry on as a pan
+    }
+    if (nFingers > 0 || !gesture) return;
+    var g = gesture; gesture = null;
+    if (cancelled || g.multi || z > 1) return;
+    var dx = e.clientX - g.x0, dy = e.clientY - g.y0, dt = Date.now() - g.t0;
+    if (Math.abs(dx) > SWIPE_MIN && Math.abs(dx) > 1.5 * Math.abs(dy) && dt < 800) {
+      if (dx < 0) flip.flipNext(); else flip.flipPrev();
+    } else if (!g.moved && dt < 500) {
+      // tap a page to turn it; tap the empty space around the book to show / hide the controls
+      var pg = pageAt(e.clientX, e.clientY);
+      if (!pg) { toggleControls(); return; }
+      var forward;
+      if (flip.getOrientation() === "portrait") {
+        var r = pg.getBoundingClientRect();
+        forward = e.clientX > r.left + r.width / 2;          // single page: right half = next
+      } else {
+        var b = book.querySelector(".stf__block").getBoundingClientRect();
+        var br = flip.getBoundsRect();
+        forward = e.clientX >= b.left + br.left + br.pageWidth;   // spread: right of the spine = next
+      }
+      if (forward) flip.flipNext(); else flip.flipPrev();
+      hideControls();
+    }
+  }
+  // the visible page under a point, if any (the touch layer itself sits above the pages)
+  function pageAt(x, y) {
+    var els = document.elementsFromPoint(x, y);
+    for (var i = 0; i < els.length; i++) {
+      if (els[i].classList && els[i].classList.contains("page")) return els[i];
+    }
+    return null;
+  }
+
+  // ---- touch: controls that appear on tap ----
+  var controlsTimer;
+  var tabsNav = document.querySelector(".tabs");
+  function hideControls() {
+    clearTimeout(controlsTimer);
+    document.body.classList.remove("show-controls");
+  }
+  function showControls() {
+    document.body.classList.add("show-controls");
+    clearTimeout(controlsTimer);
+    controlsTimer = setTimeout(function () {
+      if (dragging) showControls(); else hideControls();   // never hide mid-scrub
+    }, 4000);
+  }
+  function toggleControls() {
+    if (document.body.classList.contains("show-controls")) hideControls(); else showControls();
+  }
+  // using a control keeps them up a little longer
+  ["pointerdown", "pointermove", "input", "click"].forEach(function (type) {
+    bar.addEventListener(type, function () { if (document.body.classList.contains("show-controls")) showControls(); });
+    tabsNav.addEventListener(type, function () { if (document.body.classList.contains("show-controls")) showControls(); });
+  });
+  // show them briefly when the book first appears, so people know they exist
+  var peeked = false;
+  function peekOnce() {
+    if (peeked || !coarse.matches) return;
+    peeked = true;
+    showControls();
+  }
+  peekOnce();
+  touchLayer.addEventListener("pointerup", function (e) { endTouch(e, false); });
+  touchLayer.addEventListener("pointercancel", function (e) { endTouch(e, true); });
+
   // trackpad pinch (and ctrl + scroll) zooms the book instead of the whole page;
   // plain scrolling pans when zoomed in
   viewport.addEventListener("wheel", function (e) {
@@ -463,29 +687,36 @@
 
   // ---- full screen ----
   // Real full screen where the browser allows it (computers, Android, iPad).
-  // iPhone Safari doesn't allow it for web pages, so there the button switches to an
-  // "immersive" view instead: the bar and margins disappear and the book fills the screen.
+  // iPhone Safari doesn't allow it for web pages, so the button is hidden on iPhones (tapping to
+  // hide the controls already gives the book the whole screen). On other browsers without full
+  // screen, the button switches to an "immersive" view: the bar and margins disappear.
   var fsBtn = document.querySelector(".fs");
   var root = document.documentElement;
-  var canFs = !!((root.requestFullscreen || root.webkitRequestFullscreen) &&
+  // iPhone Safari can claim to support full screen but only allows it for videos, so treat iPhones as "no"
+  var isIPhone = /iPhone|iPod/.test(navigator.userAgent);
+  var canFs = !isIPhone && !!((root.requestFullscreen || root.webkitRequestFullscreen) &&
                  (document.fullscreenEnabled || document.webkitFullscreenEnabled));
   function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement; }
   function setFsLook(on) {
     document.body.classList.toggle("is-fullscreen", on);
     fsBtn.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
   }
-  function relayout() { fit(); flip.update(); update(flip.getCurrentPageIndex()); applyZoom(); }
+  function relayout() { fit(); setPageMode(); flip.update(); update(flip.getCurrentPageIndex()); applyZoom(); peekOnce(); }
   function toggleImmersive(on) {
     document.body.classList.toggle("immersive", on);
     setFsLook(on);
     window.scrollTo(0, 0);
     relayout();
   }
-  fsBtn.hidden = false;
+  fsBtn.hidden = coarse.matches && !canFs;   // iPhones can't go full screen, and tapping to hide the controls already gives the book the whole screen
   fsBtn.addEventListener("click", function () {
     if (canFs) {
       if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      else (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+      else {
+        var req = (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+        // if the browser refuses, the button can't do anything here, so remove it on touch screens
+        if (req && req.catch) req.catch(function () { if (coarse.matches) fsBtn.hidden = true; });
+      }
     } else {
       toggleImmersive(!document.body.classList.contains("immersive"));
     }
@@ -498,11 +729,15 @@
     if (e.key === "Escape" && document.body.classList.contains("immersive")) toggleImmersive(false);
   });
 
+  // re-fit when the window, the phone's orientation or the visible area (address bar) changes
   var t;
-  window.addEventListener("resize", function () {
+  function onResize() {
     clearTimeout(t);
-    t = setTimeout(function () { fit(); flip.update(); update(flip.getCurrentPageIndex()); applyZoom(); }, 120);
-  });
+    t = setTimeout(relayout, 120);
+  }
+  window.addEventListener("resize", onResize);
+  window.addEventListener("orientationchange", onResize);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", onResize);
 })();
 </script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "dd95aa1742914f4ab448533f38740f29"}'></script><!-- End Cloudflare Web Analytics -->
