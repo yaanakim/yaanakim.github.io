@@ -122,11 +122,27 @@ body {
 .site-tabs a[aria-current="page"] { border-bottom: 1px solid var(--ink); }
 .site-tabs a:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
 @media (max-width: 600px) { .site-tabs { font-size: 12px; gap: 14px; top: max(10px, env(safe-area-inset-top, 0px)); right: 14px; } }
+/* logo, top left — links back to the homepage (white version on the black page) */
+.site-logo {
+  position: fixed; z-index: 10;
+  top: max(14px, env(safe-area-inset-top, 0px));
+  left: max(20px, env(safe-area-inset-left, 0px));
+  display: block; line-height: 0;
+}
+.site-logo img { height: 32px; width: auto; }
+.site-logo:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
+.intro { top: 64px !important; }   /* below the logo */
+@media (max-width: 600px) {
+  .site-logo { top: max(10px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); }
+  .site-logo img { height: 28px; }
+  .intro { top: 52px !important; }
+}
 </style>
 </head>
 <body>
+<a class="site-logo" href="./" aria-label="Yana Kim, home"><img src="assets/logo-white.png" alt=""></a>
 <nav class="site-tabs" aria-label="Site">
-  <a href="./">Portfolio</a>
+  <a href="portfolio.html">Portfolio</a>
   <a href="tower.html" aria-current="page">2027 sprint</a>
 </nav>
 <div id="root"></div>
