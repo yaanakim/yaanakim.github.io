@@ -242,13 +242,15 @@ body {
     .site-tabs { top: max(13px, env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); gap: 14px; font-size: 10.4px; }
   }
   .label { z-index: 6; }   /* the week's label sits above the description text */
+  /* small arrow after WRITING: it leaves the site (Substack, new tab) */
+  .ext { width: 0.72em; height: 0.72em; margin-left: 0.25em; vertical-align: 0; }   /* 0.72em = the capital letters' height, sitting on the baseline */
 </style>
 </head>
 <body>
 <a class="site-logo" href="./" aria-label="Yana Kim, home"><img src="assets/logo-white.png" alt=""></a>
 <nav class="site-tabs" aria-label="Site">
   <a href="portfolio.html">PORTFOLIO</a>
-  <a href="https://yanakim.substack.com" target="_blank" rel="noopener">WRITING</a>
+  <a href="https://yanakim.substack.com" target="_blank" rel="noopener" aria-label="Writing (opens Substack in a new tab)">WRITING<svg class="ext" viewBox="0 0 10 10" aria-hidden="true"><path d="M0.6 9.4L9.4 0.6M2.6 0.6h6.8v6.8" fill="none" stroke="currentColor" stroke-width="0.9"/></svg></a>
   <a href="tower.html" aria-current="page">LEARNING</a>
 </nav>
 <div id="frame" aria-hidden="true"></div>

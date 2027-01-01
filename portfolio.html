@@ -269,13 +269,15 @@
     .nav { width: 45px; height: 77px; }
     .nav svg { width: 14px; height: 27px; }
   }
+  /* small arrow after WRITING: it leaves the site (Substack, new tab) */
+  .ext { width: 0.72em; height: 0.72em; margin-left: 0.25em; vertical-align: 0; }   /* 0.72em = the capital letters' height, sitting on the baseline */
 </style>
 </head>
 <body>
   <a class="logo" href="./" aria-label="Yana Kim, home"><img src="assets/logo.png" alt=""></a>
   <nav class="tabs" aria-label="Site">
     <a href="portfolio.html" aria-current="page">PORTFOLIO</a>
-    <a href="https://yanakim.substack.com" target="_blank" rel="noopener">WRITING</a>
+    <a href="https://yanakim.substack.com" target="_blank" rel="noopener" aria-label="Writing (opens Substack in a new tab)">WRITING<svg class="ext" viewBox="0 0 10 10" aria-hidden="true"><path d="M0.6 9.4L9.4 0.6M2.6 0.6h6.8v6.8" fill="none" stroke="currentColor" stroke-width="0.9"/></svg></a>
     <a href="tower.html">LEARNING</a>
   </nav>
   <main class="stage" aria-label="Yana Kim portfolio">
