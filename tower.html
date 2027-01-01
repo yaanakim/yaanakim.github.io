@@ -133,25 +133,54 @@ body {
 .site-logo:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
 .intro { top: auto !important; bottom: clamp(20px, 4vh, 40px); }
 .count { left: auto; right: calc(clamp(20px, 4vw, 48px) + env(safe-area-inset-right, 0px)); line-height: 1.5; }
-.sprint {
-  position: fixed; z-index: 5;
-  right: max(20px, env(safe-area-inset-right, 0px)); top: 64px;
-  width: 17em;
-  margin: 0; font-size: 1rem; line-height: 1.5; color: var(--ink-2);
+.notes {
+  position: fixed; z-index: 5; top: 64px; left: max(20px, env(safe-area-inset-left, 0px));
+  display: flex; flex-direction: column; gap: 1.6em;
+  width: 17em; font-size: 1rem;
 }
-.sprint h2 { margin: 0 0 0.4rem; font-weight: 300; font-size: 1rem; letter-spacing: 0.01em; color: var(--ink); }
-.sprint p { margin: 0; }
-.sprint .more-text { display: none; }
-.sprint.open .more-text { display: inline; }
-.sprint.open .more-dots { display: none; }
-.sprint .more-btn {
+.note { margin: 0; line-height: 1.5; color: var(--ink-2); }
+.note h2 { margin: 0 0 0.4rem; font-weight: 300; font-size: 1rem; letter-spacing: 0.01em; color: var(--ink); }
+.note p { margin: 0; }
+.note .more-text { display: none; }
+.note.open .more-text { display: inline; }
+.note.open .more-dots { display: none; }
+.note .more-block { display: none; }
+.note.open .more-block { display: block; margin-top: 0.6em; }
+.behind ul { margin: 0.2em 0 0; padding: 0; list-style: none; }
+.behind-media { display: none; }
+.behind.open .behind-media {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 1em 0.5em; margin-top: 1em;
+}
+.behind-media figure { margin: 0; }
+.behind-media img, .behind-media video { display: block; width: 100%; height: auto; object-fit: cover; aspect-ratio: 3 / 4; }
+.behind-media .wide { grid-column: 1 / -1; }
+.behind-media .wide img { aspect-ratio: 4 / 3; }
+.behind-media img.model { aspect-ratio: 1 / 1; object-position: 50% 55%; }
+/* "scroll" hint: sticks to the bottom of the scrolling area, fades out on the first scroll */
+.scroll-hint {
+  position: sticky; bottom: 0.4em; grid-column: 1 / -1; justify-self: end;
+  display: none; align-items: center; gap: 0.3em;
+  padding: 0.2em 0.5em; border-radius: 1em; background: rgba(0, 0, 0, 0.65);
+  font-size: 0.7rem; letter-spacing: 0.04em; color: var(--ink);
+  pointer-events: none; transition: opacity 0.3s;
+}
+.scroll-hint svg { width: 0.8em; height: 0.8em; animation: hint-bob 1.4s ease-in-out infinite; }
+@keyframes hint-bob { 50% { transform: translateY(0.2em); } }
+@media (prefers-reduced-motion: reduce) { .scroll-hint svg { animation: none; } }
+.behind.open .scroll-hint.show { display: inline-flex; }
+.scroll-hint.gone { opacity: 0; }
+.behind-media figcaption { margin-top: 0.35em; font-size: 0.75rem; line-height: 1.4; color: var(--ink); }
+.behind li { padding-left: 1em; text-indent: -1em; }
+.behind li::before { content: "\2013\00a0\00a0"; }
+.note .more-btn {
   display: block;
   border: 0; background: none; padding: 0; margin: 0;
   font: inherit; color: var(--ink); cursor: pointer;
 }
 .sprint.open .more-btn { display: inline; padding-left: 0.35em; }
-.sprint .more-btn:hover { text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 0.5px; }
-.sprint .more-btn:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+.note .more-btn:hover { text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 0.5px; }
+.note .more-btn:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+.hint-tap { display: none; }
 #frame { display: none; }
 @media (min-width: 601px) and (pointer: fine) {
   :root {
@@ -165,14 +194,36 @@ body {
     left: var(--fl); top: var(--ft); width: var(--fw); height: var(--fh);
   }
   .intro { left: var(--fl); bottom: calc(100vh - var(--ft) - var(--fh) - 50px); }
-  .sprint { right: var(--fl); top: max(64px, var(--ft)); }
+  /* desktop: the sprint text sits top left, "Behind the structure" on the right, a third of the way down */
+  .notes { display: contents; }
+  .note { position: fixed; z-index: 5; width: 17em; }
+  .sprint { left: var(--fl); top: max(64px, var(--ft)); }
+  .behind { right: var(--fl); top: calc(var(--ft) + var(--fh) * 0.33); }
+  /* open: the text stays put and the photos and video stack in the black space to its right, past the frame */
+  .behind.open .behind-media {
+    position: absolute; top: 0; left: calc(100% + 1.2em); margin-top: 0;
+    width: min(16em, calc(var(--fl) - 1.2em - 20px));
+    grid-template-columns: 1fr;
+    /* stop just above "1 of 22 floors built"; scroll for the rest (the video) */
+    max-height: calc(var(--fh) * 0.67 + 60px - 2.3em);
+    overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: rgba(242, 242, 240, 0.35) transparent;
+  }
+  .behind.open .behind-media .wide { grid-column: auto; }
   .count { left: auto; right: var(--fl); bottom: calc(100vh - var(--ft) - var(--fh) - 60px); }
 }
 @media (max-width: 600px) {
   .site-logo { top: max(10px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); }
   .site-logo img { height: 28px; }
-  .sprint { left: max(16px, env(safe-area-inset-left, 0px)); right: auto; top: 52px; font-size: 0.84rem; }
-  .sprint h2 { font-size: 0.84rem; }
+  .notes {
+    display: flex; flex-direction: column; gap: 1.6em;
+    top: 52px; left: auto; right: max(16px, env(safe-area-inset-right, 0px)); width: 44vw; font-size: 0.8rem;
+    bottom: 90px; overflow-y: auto;   /* stays clear of the bottom text; scrolls if it runs long */
+  }
+  .note h2 { font-size: 0.8rem; }
+  .sprint p br { display: none; }   /* too narrow for the desktop line breaks: let it wrap */
+  .hint-hover { display: none; }
+  .hint-tap { display: inline; }
   .intro { max-width: 55vw; }
   .intro p, .count { font-size: 0.8rem; }
 }
@@ -186,7 +237,8 @@ body {
   <a href="tower.html" aria-current="page">LEARNING</a>
 </nav>
 <div id="frame" aria-hidden="true"></div>
-<section class="sprint" id="sprint" aria-labelledby="sprint-title">
+<div class="notes" id="notes">
+<section class="note sprint" id="sprint" aria-labelledby="sprint-title">
   <h2 id="sprint-title">2027 LEARNING SPRINT</h2>
   <p>A challenge I have set up for<br>
   myself to increase my technical<br>
@@ -205,16 +257,57 @@ body {
   and sharing my learnings every<br>
   week.</span><button class="more-btn" type="button" aria-expanded="false" aria-controls="sprint-more">+MORE</button></p>
 </section>
+<section class="note behind" id="behind" aria-labelledby="behind-title">
+  <h2 id="behind-title">BEHIND THE STRUCTURE</h2>
+  <p>The form of this multi-story structure is inspired by a basswood tower<span class="more-dots">...</span><span class="more-text" id="behind-more"> I designed for the very first assignment of an SOM-taught capstone. The design ideas were evaluated not only for aesthetics, but also as drivers in decision-making.</span></p>
+  <div class="more-block">
+    <p>The brief:</p>
+    <ul>
+      <li>Up to 30 basswood sticks</li>
+      <li>Glue only</li>
+      <li>Exactly 18" in height</li>
+      <li>Support as much weight as possible with the least material</li>
+    </ul>
+  </div>
+  <div class="behind-media">
+    <figure class="wide"><img src="assets/behind/class.jpg" alt="Basswood tower models from the class lined up on a table during a review" loading="lazy"><figcaption>Setting up for the test...</figcaption></figure>
+    <figure><img class="model" src="assets/behind/model.jpg" alt="The basswood tower model against a black backdrop" loading="lazy"><figcaption>My design supported the max weight</figcaption></figure>
+    <figure><video src="assets/behind/model-video.mp4" muted loop playsinline preload="none" aria-label="Load test: placing a brick on top of the tower"></video><figcaption>and top it off with a pomegranate!</figcaption></figure>
+    <span class="scroll-hint" aria-hidden="true">SCROLL <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M6 1.5v8.5M2.5 6.5L6 10l3.5-3.5"/></svg></span>
+  </div>
+  <button class="more-btn" type="button" aria-expanded="false" aria-controls="behind-more">+MORE</button>
+</section>
+</div>
 <script>
-(function () {
-  var box = document.getElementById("sprint");
+document.querySelectorAll(".note").forEach(function (box) {
   var btn = box.querySelector(".more-btn");
   btn.addEventListener("click", function () {
     var open = box.classList.toggle("open");
+    // phones: only one open at a time, so the column stays short
+    if (open && window.matchMedia("(max-width: 600px)").matches) {
+      document.querySelectorAll(".note.open").forEach(function (other) {
+        if (other === box) return;
+        other.classList.remove("open");
+        var b = other.querySelector(".more-btn");
+        b.textContent = "+MORE"; b.setAttribute("aria-expanded", "false");
+        var v = other.querySelector("video"); if (v) v.pause();
+      });
+    }
     btn.textContent = open ? "\u2013LESS" : "+MORE";
     btn.setAttribute("aria-expanded", open ? "true" : "false");
+    var hint = box.querySelector(".scroll-hint");
+    if (hint && open) {
+      hint.classList.remove("gone");
+      var media = box.querySelector(".behind-media"), col = document.getElementById("notes");
+      var more = function (el) { return el.scrollHeight > el.clientHeight + 4 && getComputedStyle(el).overflowY !== "visible"; };
+      var scroller = more(media) ? media : more(col) ? col : null;
+      hint.classList.toggle("show", !!scroller);
+      if (scroller) scroller.addEventListener("scroll", function () { hint.classList.add("gone"); }, { once: true });
+    }
+    var vid = box.querySelector("video");
+    if (vid) { if (open) { var pr = vid.play(); if (pr) pr.catch(function () {}); } else vid.pause(); }
   });
-})();
+});
 </script>
 <div id="root"></div>
 <!--
@@ -303,7 +396,7 @@ function startTower(POSTS) {
     '<main class="stage">' +
       '<div id="canvas-wrap" aria-hidden="true"></div>' +
       '<header class="intro">' +
-        '<p>Hover over a floor for that week’s post.</p></header>' +
+        '<p><span class="hint-hover">Hover over a floor for </span><span class="hint-tap">Tap a floor for<br></span>that week’s post.</p></header>' +
       '<div id="safe"></div>' +
       '<svg id="leader" aria-hidden="true"><line x1="0" y1="0" x2="0" y2="0" visibility="hidden"></line></svg>' +
       '<a id="label" class="label" target="_blank" rel="noopener" hidden><span class="t"></span><span class="d"></span></a>' +
@@ -455,7 +548,7 @@ function startTower(POSTS) {
   }
   // eases the tower toward where it should be; returns true while it's still moving
   function stepShift() {
-    var target = (narrow && hovered >= 0 && coarse.matches) ? 1 : 0;
+    var target = narrow ? 1 : 0;
     if (!narrow) { shift = 0; return false; }
     if (shift === target) return false;
     var next = reduceMotion ? target : shift + (target - shift) * 0.14;   // ~half a second
@@ -472,6 +565,7 @@ function startTower(POSTS) {
     renderer.domElement.style.width = view.w + "px";
     renderer.domElement.style.height = view.h + "px";
     camera.aspect = view.w / view.h;
+    shift = narrow ? 1 : 0;   // phones held upright: the tower always sits on the left
     setShift();
     camera.updateProjectionMatrix();
   }
@@ -533,6 +627,16 @@ function startTower(POSTS) {
   // The line and label sit at a fixed spot for each floor: the line starts at the farthest
   // the floor's corners ever reach as the tower turns, so it doesn't slide with the rotation.
   var REACH = (W / 2 + OVER) * Math.SQRT2;
+  // Phones held upright: line the top of the sprint description up with the top of the tower
+  var sprintEl = document.getElementById("notes");
+  function alignSprint() {
+    if (!narrow) { sprintEl.style.top = ""; return; }
+    placeCamera(); camera.updateMatrixWorld();
+    var back = toScreenWorld(0, H / 2, -REACH), front = toScreenWorld(0, H / 2, REACH);
+    sprintEl.style.top = Math.max(52, Math.round(Math.min(back.y, front.y))) + "px";
+  }
+  alignSprint();
+  window.addEventListener("resize", alignSprint);
   function positionLabel() {
     if (hovered < 0) return;
     var y = tower.position.y + hovered * STORY + STORY * 0.5;
@@ -550,7 +654,7 @@ function startTower(POSTS) {
     // keep the label on screen (and clear of the notch): limit it to the room that's left
     var s = document.getElementById("safe").getBoundingClientRect();
     // size it for where it will end up once the tower finishes gliding, so the text doesn't re-wrap mid-glide
-    var target = (narrow && hovered >= 0 && coarse.matches) ? 1 : 0;
+    var target = narrow ? 1 : 0;
     var still = narrow ? view.w * SHIFT * (target - shift) : 0;   // how much further left it's still going to move
     var fr = document.getElementById("frame").getBoundingClientRect();
     var edgeL = fr.width ? fr.left : s.left + 16, edgeR = fr.width ? fr.right : s.right - 16;
