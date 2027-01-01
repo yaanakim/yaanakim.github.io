@@ -50,14 +50,14 @@ body {
   pointer-events: none;
 }
 .intro h1 { font-weight: 300; font-size: 1.05rem; letter-spacing: 0.01em; margin: 0 0 0.4rem; }
-.intro p { margin: 0; font-size: 0.84rem; line-height: 1.5; color: var(--ink-2); }
+.intro p { margin: 0; font-size: 1rem; line-height: 1.5; color: var(--ink-2); }
 
 .count {
   position: absolute;
   left: calc(clamp(20px, 4vw, 48px) + env(safe-area-inset-left, 0px));
   bottom: clamp(20px, 4vh, 40px);
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 1rem;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
@@ -131,11 +131,50 @@ body {
 }
 .site-logo img { height: 32px; width: auto; }
 .site-logo:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
-.intro { top: 64px !important; }   /* below the logo */
+.intro { top: auto !important; bottom: clamp(20px, 4vh, 40px); }
+.count { left: auto; right: calc(clamp(20px, 4vw, 48px) + env(safe-area-inset-right, 0px)); line-height: 1.5; }
+.sprint {
+  position: fixed; z-index: 5;
+  right: max(20px, env(safe-area-inset-right, 0px)); top: 64px;
+  width: 17em;
+  margin: 0; font-size: 1rem; line-height: 1.5; color: var(--ink-2);
+}
+.sprint h2 { margin: 0 0 0.4rem; font-weight: 300; font-size: 1rem; letter-spacing: 0.01em; color: var(--ink); }
+.sprint p { margin: 0; }
+.sprint .more-text { display: none; }
+.sprint.open .more-text { display: inline; }
+.sprint.open .more-dots { display: none; }
+.sprint .more-btn {
+  display: block;
+  border: 0; background: none; padding: 0; margin: 0;
+  font: inherit; color: var(--ink); cursor: pointer;
+}
+.sprint.open .more-btn { display: inline; padding-left: 0.35em; }
+.sprint .more-btn:hover { text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 0.5px; }
+.sprint .more-btn:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+#frame { display: none; }
+@media (min-width: 601px) and (pointer: fine) {
+  :root {
+    --fw: min(calc(100vw - 160px), calc((100vh - 150px) * 1.5455));
+    --fh: calc(var(--fw) / 1.5455);
+    --fl: calc((100vw - var(--fw)) / 2);
+    --ft: calc((100vh - var(--fh) - 68px) / 2);
+  }
+  #frame {
+    display: block; position: fixed; visibility: hidden; pointer-events: none;
+    left: var(--fl); top: var(--ft); width: var(--fw); height: var(--fh);
+  }
+  .intro { left: var(--fl); bottom: calc(100vh - var(--ft) - var(--fh) - 50px); }
+  .sprint { right: var(--fl); top: max(64px, var(--ft)); }
+  .count { left: auto; right: var(--fl); bottom: calc(100vh - var(--ft) - var(--fh) - 60px); }
+}
 @media (max-width: 600px) {
   .site-logo { top: max(10px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); }
   .site-logo img { height: 28px; }
-  .intro { top: 52px !important; }
+  .sprint { left: max(16px, env(safe-area-inset-left, 0px)); right: auto; top: 52px; font-size: 0.84rem; }
+  .sprint h2 { font-size: 0.84rem; }
+  .intro { max-width: 55vw; }
+  .intro p, .count { font-size: 0.8rem; }
 }
 </style>
 </head>
@@ -146,6 +185,37 @@ body {
   <a href="https://yanakim.substack.com" target="_blank" rel="noopener">WRITING</a>
   <a href="tower.html" aria-current="page">LEARNING</a>
 </nav>
+<div id="frame" aria-hidden="true"></div>
+<section class="sprint" id="sprint" aria-labelledby="sprint-title">
+  <h2 id="sprint-title">2027 LEARNING SPRINT</h2>
+  <p>A challenge I have set up for<br>
+  myself to increase my technical<br>
+  expertise in the domains of AEC<br>
+  software engineering, computational<span class="more-dots">...</span><span class="more-text" id="sprint-more"><br>
+  design, machine learning, and<br>
+  agentic workflows. This effort is<br>
+  in response to the changes,<br>
+  opportunities, and disruptions I<br>
+  have recently observed as an<br>
+  early-career professional whose<br>
+  interests lie at the intersection<br>
+  of architecture and design<br>
+  technology. To keep myself<br>
+  accountable, I am documenting<br>
+  and sharing my learnings every<br>
+  week.</span><button class="more-btn" type="button" aria-expanded="false" aria-controls="sprint-more">+MORE</button></p>
+</section>
+<script>
+(function () {
+  var box = document.getElementById("sprint");
+  var btn = box.querySelector(".more-btn");
+  btn.addEventListener("click", function () {
+    var open = box.classList.toggle("open");
+    btn.textContent = open ? "\u2013LESS" : "+MORE";
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+})();
+</script>
 <div id="root"></div>
 <!--
   Tower data. Floors fill in automatically from the blog posts in _posts/
@@ -255,7 +325,7 @@ function startTower(POSTS) {
   }
   function renderCount() {
     var n = builtCount();
-    countEl.textContent = n + " of " + N + " floors built";
+    countEl.textContent = n + " OF " + N + " FLOORS BUILT";
   }
   function renderList() {
     var ol = document.getElementById("srList");
@@ -482,7 +552,9 @@ function startTower(POSTS) {
     // size it for where it will end up once the tower finishes gliding, so the text doesn't re-wrap mid-glide
     var target = (narrow && hovered >= 0 && coarse.matches) ? 1 : 0;
     var still = narrow ? view.w * SHIFT * (target - shift) : 0;   // how much further left it's still going to move
-    var room = right ? (s.right - 16) - (lx - still) : (lx - still) - (s.left + 16);
+    var fr = document.getElementById("frame").getBoundingClientRect();
+    var edgeL = fr.width ? fr.left : s.left + 16, edgeR = fr.width ? fr.right : s.right - 16;
+    var room = right ? edgeR - (lx - still) : (lx - still) - edgeL;
     var wrapIt = narrow || coarse.matches;   // touch screens wrap long titles instead of cutting them off
     label.classList.toggle("wrap", wrapIt);
     label.style.maxWidth = Math.max(80, wrapIt ? room : Math.min(room, view.w * 0.42, 480)) + "px";
