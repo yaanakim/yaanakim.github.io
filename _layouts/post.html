@@ -77,6 +77,19 @@
     .post { padding-top: 72px; }
     .body { font-size: 16px; }
   }
+  /* desktop: everything at 80 percent of its original size (matches the look at 80 percent browser zoom) */
+  @media (min-width: 601px) and (pointer: fine) {
+    html { font-size: 80%; }
+    .logo { top: max(11px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); }
+    .logo img { height: 26px; }
+    .tabs { top: max(13px, env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); gap: 14px; font-size: 10.4px; }
+    .post { padding: 77px 16px 64px; }
+    .meta { font-size: 10.4px; margin-bottom: 11px; }
+    h1 { margin-bottom: 32px; }
+    .body { font-size: 13.6px; }
+    .body p.caption, .foot { font-size: 10.4px; }
+    .foot { margin-top: 51px; padding-top: 14px; }
+  }
 </style>
 </head>
 <body>

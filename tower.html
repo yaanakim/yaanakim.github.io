@@ -184,33 +184,33 @@ body {
 #frame { display: none; }
 @media (min-width: 601px) and (pointer: fine) {
   :root {
-    --fw: min(calc(100vw - 160px), calc((100vh - 150px) * 1.5455));
+    --fw: min(calc(100vw - 128px), calc((100vh - 120px) * 1.5455));   /* same size as the portfolio book */
     --fh: calc(var(--fw) / 1.5455);
     --fl: calc((100vw - var(--fw)) / 2);
-    --ft: calc((100vh - var(--fh) - 68px) / 2);
+    --ft: calc((100vh - var(--fh) - 54px) / 2);
   }
   #frame {
     display: block; position: fixed; visibility: hidden; pointer-events: none;
     left: var(--fl); top: var(--ft); width: var(--fw); height: var(--fh);
   }
-  .intro { left: var(--fl); bottom: calc(100vh - var(--ft) - var(--fh) - 50px); }
+  .intro { left: var(--fl); bottom: calc(100vh - var(--ft) - var(--fh) - 40px); }
   /* desktop: the sprint text sits top left, "Behind the structure" on the right, a third of the way down */
   .notes { display: contents; }
   .note { position: fixed; z-index: 5; width: 17em; }
-  .sprint { left: var(--fl); top: max(64px, var(--ft)); }
+  .sprint { left: var(--fl); top: max(51px, var(--ft)); }
   .behind { right: var(--fl); top: calc(var(--ft) + var(--fh) * 0.33); }
   /* open: the text stays put and the photos and video stack in the black space to its right, past the frame */
   .behind.open .behind-media {
     position: absolute; top: 0; left: calc(100% + 1.2em); margin-top: 0;
-    width: min(16em, calc(var(--fl) - 1.2em - 20px));
+    width: min(16em, calc(var(--fl) - 1.2em - 16px));
     grid-template-columns: 1fr;
     /* stop just above "1 of 22 floors built"; scroll for the rest (the video) */
-    max-height: calc(var(--fh) * 0.67 + 60px - 2.3em);
+    max-height: calc(var(--fh) * 0.67 + 48px - 2.3em);
     overflow-y: auto; overscroll-behavior: contain;
     scrollbar-width: thin; scrollbar-color: rgba(242, 242, 240, 0.35) transparent;
   }
   .behind.open .behind-media .wide { grid-column: auto; }
-  .count { left: auto; right: var(--fl); bottom: calc(100vh - var(--ft) - var(--fh) - 60px); }
+  .count { left: auto; right: var(--fl); bottom: calc(100vh - var(--ft) - var(--fh) - 48px); }
 }
 @media (max-width: 600px) {
   .site-logo { top: max(10px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); }
@@ -221,12 +221,27 @@ body {
     bottom: 90px; overflow-y: auto;   /* stays clear of the bottom text; scrolls if it runs long */
   }
   .note h2 { font-size: 0.8rem; }
+  /* while a week's label is up, the description column fades out so the label can be tapped */
+  .notes { transition: opacity 0.25s; }
+  body.floor-up .notes { opacity: 0; pointer-events: none; }
+  /* the scroll hint pins to the bottom of the visible column (the images start below it) */
+  .scroll-hint { position: fixed; bottom: 96px; right: max(16px, env(safe-area-inset-right, 0px)); font-size: 0.75rem; }
+  /* phones: photos and video one under another, full column width (the column scrolls) */
+  .behind.open .behind-media { grid-template-columns: 1fr; }
   .sprint p br { display: none; }   /* too narrow for the desktop line breaks: let it wrap */
   .hint-hover { display: none; }
   .hint-tap { display: inline; }
   .intro { max-width: 55vw; }
   .intro p, .count { font-size: 0.8rem; }
 }
+  /* desktop: everything at 80 percent of its original size (matches the look at 80 percent browser zoom) */
+  @media (min-width: 601px) and (pointer: fine) {
+    html { font-size: 80%; }
+    .site-logo { top: max(11px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); }
+    .site-logo img { height: 26px; }
+    .site-tabs { top: max(13px, env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); gap: 14px; font-size: 10.4px; }
+  }
+  .label { z-index: 6; }   /* the week's label sits above the description text */
 </style>
 </head>
 <body>
@@ -606,6 +621,7 @@ function startTower(POSTS) {
     if (i === hovered) return;
     hovered = i;
     applyOpacity();
+    document.body.classList.toggle("floor-up", i >= 0);   // a week's label is showing
     if (i < 0) { label.hidden = true; leaderLine.setAttribute("visibility", "hidden"); return; }
     var f = floor(i), url = safeUrl(f.url), posted = parseISO(f.date);
     labelT.textContent = f.title ? f.title : WEEKS[i].label;

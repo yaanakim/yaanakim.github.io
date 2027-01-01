@@ -59,12 +59,19 @@
   @media (min-width: 601px) {
     nav { flex-direction: row; justify-content: center; gap: 2em; }
     main { transform: translateY(-2.5vh); }
-    .social { bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + 5vh); }
+    .social { bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 5vh); }
   }
 
   @media (max-width: 600px) {
     .logo { top: max(10px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); }
     .logo img { height: 28px; }
+  }
+  /* desktop: everything at 80 percent of its original size (matches the look at 80 percent browser zoom) */
+  @media (min-width: 601px) and (pointer: fine) {
+    html { font-size: 80%; }
+    .logo { top: max(11px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); }
+    .logo img { height: 26px; }
+    .social svg { width: 18px; height: 18px; }
   }
 </style>
 </head>

@@ -247,6 +247,28 @@
     body:not(.show-controls) .logo { opacity: 0; visibility: hidden; pointer-events: none; }
   }
   @media (max-width: 600px) { .tabs { font-size: 12px; gap: 14px; top: max(10px, env(safe-area-inset-top, 0px)); right: 14px; } }
+  /* desktop: everything at 80 percent of its original size (matches the look at 80 percent browser zoom) */
+  @media (min-width: 601px) and (pointer: fine) {
+    html { font-size: 80%; }
+    .logo { top: max(11px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); }
+    .logo img { height: 26px; }
+    .tabs { top: max(13px, env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); gap: 14px; font-size: 10.4px; }
+    .bar { font-size: 10.4px; margin-top: 18px; }
+    .track { height: 14px; }
+    .track .dot { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; }
+    .meta { margin-top: 3px; }
+    .right { gap: 10px; }
+    .fs { width: 19px; height: 19px; }
+    .fs svg { width: 12px; height: 12px; }
+    .zoom { gap: 5px; }
+    .zoom button { width: 19px; height: 19px; }
+    .zoom svg { width: 9px; height: 9px; }
+    .zoom input[type=range] { width: 77px; height: 14px; }
+    .zoom input[type=range]::-webkit-slider-thumb { width: 7px; height: 7px; margin-top: -3px; }
+    .zoom input[type=range]::-moz-range-thumb { width: 7px; height: 7px; }
+    .nav { width: 45px; height: 77px; }
+    .nav svg { width: 14px; height: 27px; }
+  }
 </style>
 </head>
 <body>
@@ -364,8 +386,8 @@
     var availH = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     // touch screens: the controls float over the book (tap to show), so the book gets the whole screen
     var touch = coarse.matches;
-    var w = availW - (touch ? 12 : immersive ? 8 : small ? 24 : 160);   // phones: no side arrows, so use nearly the full width
-    var h = availH - (touch ? 12 : immersive ? 56 : window.innerHeight < 500 ? 70 : small ? 120 : 150);  // short screens (phone sideways) get a bigger book
+    var w = availW - (touch ? 12 : immersive ? 8 : small ? 24 : 128);   // phones: no side arrows, so use nearly the full width
+    var h = availH - (touch ? 12 : immersive ? 56 : window.innerHeight < 500 ? 70 : small ? 120 : 120);  // short screens (phone sideways) get a bigger book
     // phones and tablets held upright show one page at a time; otherwise two-page spreads
     var pages = singlePage() ? 1 : 2;
     var width = Math.max(MIN_W * pages, Math.min(w, h * ratio * pages));
